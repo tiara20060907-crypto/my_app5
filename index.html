@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カロリーマネージャー</title>
+    <style>
+        :root {
+            --primary-color: #4CAF50;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: var(--primary-color);
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, #4CAF50, #81C784);
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .total-calories {
+            font-size: 36px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:active {
+            background-color: #388E3C;
+        }
+
+        .list-section {
+            margin-top: 25px;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 5px;
+        }
+
+        .record-list {
+            list-style: none;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .record-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 15px;
+        }
+
+        .delete-btn {
+            background: #e53935;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            width: auto;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1>Calorie Tracker</h1>
+    
+    <div class="summary-card">
+        <div>本日の合計カロリー</div>
+        <div class="total-calories"><span id="total-val">0</span> kcal</div>
+    </div>
+
+    <div class="input-group">
+        <label for="food-name">食べたもの</label>
+        <input type="text" id="food-name" placeholder="例: りんご、ラーメン">
+    </div>
+    
+    <div class="input-group">
+        <label for="calorie-val">カロリー (kcal)</label>
+        <input type="number" id="calorie-val" placeholder="例: 150" inputmode="numeric">
+    </div>
+
+    <button id="add-btn">記録する</button>
+
+    <div class="list-section">
+        <h2>本日の記録</h2>
+        <ul id="record-list" class="record-list">
+            </ul>
+    </div>
+</div>
+
+<script>
+    // アプリのデータ管理用クラス
+    class CalorieApp {
+        constructor() {
+            // ローカルストレージからデータを読み込み（なければ空配列）
+            this.records = JSON.parse(localStorage.getItem('calorieRecords')) || [];
+            this.totalCalEl = document.getElementById('total-val');
+            this.listEl = document.getElementById('record-list');
+            this.foodInput = document.getElementById('food-name');
+            this.calInput = document.getElementById('calorie-val');
+            this.addBtn = document.getElementById('add-btn');
+
+            // イベントリスナーの登録
+            this.addBtn.addEventListener('click', () => this.addRecord());
+            
+            // 初期表示
+            this.updateUI();
+        }
+
+        // 記録の追加
+        addRecord() {
+            const name = this.foodInput.value.trim();
+            const cal = parseInt(this.calInput.value);
+
+            if (!name || isNaN(cal) || cal < 0) {
+                alert('正しい値を入力してください。');
+                return;
+            }
+
+            const newRecord = {
+                id: Date.now(),
+                name: name,
+                calories: cal
+            };
+
+            this.records.push(newRecord);
+            this.saveData();
+            this.updateUI();
+
+            // 入力欄をクリア
+            this.foodInput.value = '';
+            this.calInput.value = '';
+        }
+
+        // 記録の削除
+        deleteRecord(id) {
+            this.records = this.records.filter(record => record.id !== id);
+            this.saveData();
+            this.updateUI();
+        }
+
+        // データの保存
+        saveData() {
+            localStorage.setItem('calorieRecords', JSON.stringify(this.records));
+        }
+
+        // 画面の更新
+        updateUI() {
+            // リストのクリア
+            this.listEl.innerHTML = '';
+            let total = 0;
+
+            // リストの再描画
+            this.records.forEach(record => {
+                total += record.calories;
+
+                const li = document.createElement('li');
+                li.className = 'record-item';
+                li.innerHTML = `
+                    <span>${record.name} (${record.calories} kcal)</span>
+                    <button class="delete-btn" onclick="app.deleteRecord(${record.id})">削除</button>
+                `;
+                this.listEl.appendChild(li);
+            });
+
+            // 合計値の更新
+            this.totalCalEl.textContent = total;
+        }
+    }
+
+    // アプリの起動
+    const app = new CalorieApp();
+</script>
+</body>
+</html>
